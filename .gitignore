@@ -9,3 +9,7 @@ node_modules/
 
 # IDE
 .idea/
+.vscode/
+
+# Build artifacts
+dist-run/

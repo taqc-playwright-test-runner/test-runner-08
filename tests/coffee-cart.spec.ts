@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 // App under test: Coffee Cart — https://seleniumbase.io/coffee/
 // Routes: menu — /coffee/, cart — /coffee/cart
@@ -13,50 +13,76 @@ test.describe('Coffee Cart', () => {
     await page.goto('/coffee/');
   });
 
-  test('Smoke: menu loads with drinks list and Total button @smoke', async () => {
-    test.skip(
-      true,
-      'TODO: verify the cup list is visible and the Total/checkout button is visible',
-    );
+  test('Smoke: menu loads with drinks list and Total button @smoke', async ({ page }) => {
+    const cups = page.locator('div.cup-body[aria-label][data-test]');
+    await expect(cups).toHaveCount(9);
+
+    const espressoMacchiatoCup = page.getByLabel('Espresso Macchiato');
+    await expect(espressoMacchiatoCup).toBeVisible();
+
+    const totalButton = page.getByLabel('Proceed to checkout');
+    await expect(totalButton).toBeVisible();
+    await expect(totalButton).toContainText('Total: $0.00');
   });
 
-  test('Adding two different drinks updates the header cart counter and Total', async () => {
-    test.skip(
-      true,
-      'TODO: click two different cups (e.g. by aria-label/data-test), then assert ' +
-        'header "cart (2)" text and that Total equals the sum of the two drink prices',
-    );
+  test('Adding two different drinks updates the header cart counter and Total', async ({
+    page,
+  }) => {
+    const espressoCup = page.locator('[data-test="Espresso"]');
+    const espressoMacchiatoCup = page.locator('[data-test="Espresso_Macchiato"]');
+
+    await espressoCup.click();
+    await espressoMacchiatoCup.click();
+
+    await expect(page.getByText('cart (2)')).toBeVisible();
+
+    const totalButton = page.locator('[data-test="checkout"]');
+    await expect(totalButton).toContainText('Total: $22.00');
   });
 
-  test('Cart page lists exactly the added items', async () => {
-    test.skip(
-      true,
-      'TODO: add 2 drinks, navigate to /coffee/cart, assert item rows ' + 'locator.toHaveCount(2)',
-    );
+  test('Cart page lists exactly the added items', async ({ page }) => {
+    const espressoCup = page.locator('[data-test="Espresso"]');
+    const espressoMacchiatoCup = page.locator('[data-test="Espresso_Macchiato"]');
+
+    await espressoCup.click();
+    await espressoMacchiatoCup.click();
+
+    await page.getByRole('link', { name: /cart/i }).click();
+    const itemRows = page
+      .locator('li.list-item')
+      .filter({ has: page.getByRole('button', { name: /remove all/i }) });
+    await expect(itemRows).toHaveCount(2);
   });
 
-  test('Increasing item quantity on the cart page updates counter and Total', async () => {
-    test.skip(
-      true,
-      'TODO: on /coffee/cart, click the "+" control for one item, then assert ' +
-        'header cart counter and Total reflect the new quantity/sum',
-    );
+  test('Increasing item quantity on the cart page updates counter and Total', async ({ page }) => {
+    const espressoMacchiatoCup = page.locator('[data-test="Espresso_Macchiato"]');
+    await espressoMacchiatoCup.click();
+
+    await page.getByRole('link', { name: /cart/i }).click();
+    const addOneEspressoMacchiato = page.getByRole('button', {
+      name: /^Add one Espresso Macchiato$/,
+    });
+    await addOneEspressoMacchiato.click();
+
+    await expect(page.locator('[data-test="checkout"]')).toContainText('Total: $24.00');
+    await expect(page.getByText('cart (2)')).toBeVisible();
   });
 
-  test('Empty cart shows no items on a fresh session', async () => {
-    test.skip(
-      true,
-      'TODO: navigate straight to /coffee/cart without adding anything, assert ' +
-        'item list locator.toHaveCount(0) (or the list container is hidden)',
-    );
+  test('Empty cart shows no items on a fresh session', async ({ page }) => {
+    await page.getByRole('link', { name: /cart/i }).click();
+    await expect(page.getByText('No coffee, go add some.')).toBeVisible();
   });
 
-  test('Payment modal shows Name, Email and Submit', async () => {
-    test.skip(
-      true,
-      'TODO: click the Total/Pay button, assert the payment modal is visible, ' +
-        'then use expect.soft for the Name field, Email field and Submit button',
-    );
+  test('Payment modal shows Name, Email and Submit', async ({ page }) => {
+    await page.locator('[data-test="Espresso"]').click();
+    await page.locator('[data-test="checkout"]').click();
+
+    await expect(page.getByRole('heading', { name: 'Payment details' })).toBeVisible();
+    await expect(page.getByRole('form', { name: 'Payment form' })).toBeVisible();
+
+    await expect.soft(page.getByRole('textbox', { name: 'Name' })).toBeVisible();
+    await expect.soft(page.getByRole('textbox', { name: 'Email' })).toBeVisible();
+    await expect.soft(page.getByRole('button', { name: 'Submit' })).toBeVisible();
   });
 
   test.describe('Optional', () => {
